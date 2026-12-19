@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobTracker: find jobs and track applications</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<header><div class="bar">
+  <span class="brand" id="brand">JobTracker</span>
+  <nav><button data-view="jobs" class="active">Find jobs</button><button data-view="tracker">My tracker</button></nav>
+  <div class="right">
+    <button class="link" id="signin">Sign in</button>
+    <div id="who" class="hidden"><span class="muted small" id="email"></span> <button class="link" id="logout">Sign out</button> <button class="link" id="delete-account">Delete account</button></div>
+  </div>
+</div></header>
+<main>
+
+<div id="view-jobs">
+  <div class="hero">
+    <h2>Find your next job</h2>
+    <div class="search">
+      <input id="what" placeholder="Job title, skill or company">
+      <input id="where" placeholder="City or Remote">
+      <select id="jtype" aria-label="Job type"><option value="">All job types</option><option>Internship</option><option>Full-time</option></select>
+      <button class="primary" id="find">Find jobs</button>
+    </div>
+  </div>
+  <section class="card match-panel" aria-labelledby="match-heading">
+    <h2 id="match-heading">Find jobs that match your skills</h2>
+    <p class="muted small">Enter skills separated by commas. JobTracker will rank available catalogue jobs and explain which skills matched.</p>
+    <div class="match-controls"><textarea id="match-skills" rows="2" maxlength="2000" placeholder="Example: Python, SQL, data analysis, machine learning, communication"></textarea><button class="primary" id="match-find">Match my skills</button></div>
+    <p class="error" id="match-error" role="alert"></p>
+    <div id="match-results" aria-live="polite"></div>
+  </section>
+  <div class="split">
+    <div>
+      <p class="muted" id="count"></p>
+      <div id="joblist"></div>
+      <div class="pager"><button id="jprev">Previous</button><span id="jinfo"></span><button id="jnext">Next</button></div>
+      <p class="muted small" id="source-note"></p>
+    </div>
+    <aside class="card" id="detail">
+      <h2 id="d-title">Select a job</h2>
+      <p id="d-company" class="muted">Pick a job on the left to read the details.</p>
+      <div id="d-chips"></div>
+      <div class="actions hidden" id="d-actions"><button class="primary hidden" id="d-apply-now">Apply now</button> <button class="primary" id="d-track">Track this application</button> <a class="outline hidden" id="d-apply" target="_blank" rel="noopener noreferrer">Apply on job site</a> <span id="d-msg" class="small muted"></span></div>
+      <form id="apply-form" class="hidden" novalidate>
+        <h3>Apply to <span id="ap-company"></span></h3>
+        <p class="note hidden" id="ap-sample">This is a sample listing with a fictional company. Your details go to this demo site's own inbox, not to a real employer.</p>
+        <label>Full name<input id="ap-name" autocomplete="name"></label>
+        <label>Phone number<input id="ap-phone" type="tel" autocomplete="tel"></label>
+        <label>Resume (PDF, up to 2 MB)<input id="ap-resume" type="file" accept="application/pdf,.pdf"></label>
+        <label>Cover note (optional)<textarea id="ap-cover" rows="4" maxlength="2000"></textarea></label>
+        <button class="primary" type="submit" id="ap-submit">Submit application</button> <button class="outline" type="button" id="ap-cancel">Cancel</button>
+        <p class="error" id="ap-error" role="alert"></p>
+      </form>
+      <p id="d-desc"></p>
+    </aside>
+  </div>
+</div>
+
+<div id="view-auth" class="hidden">
+  <section class="authcard">
+    <div id="auth-form"><div class="tabs"><button id="tab-login" class="active">Sign in</button><button id="tab-register">Create account</button></div>
+    <p id="auth-note" class="note hidden"></p>
+    <label>Email address<input id="a-email" type="email" autocomplete="username"></label>
+    <label>Password<input id="a-pass" type="password" autocomplete="current-password"></label>
+    <div id="reg-only" class="hidden">
+      <label>Confirm password<input id="a-pass2" type="password" autocomplete="new-password"></label>
+      <ul id="rules"></ul>
+      <p class="small" id="match"></p>
+    </div>
+    <label class="check"><input type="checkbox" id="show">Show password</label>
+    <button class="primary wide" id="auth-submit">Sign in</button>
+    </div>
+    <div id="verify-panel" class="hidden">
+      <p class="note">We sent a 6-digit code to <b id="v-email"></b>. Enter it to finish. It expires in 10 minutes.</p>
+      <label>Verification code<input id="v-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+      <button class="primary wide" id="v-submit">Verify and continue</button>
+      <p><button class="link" id="v-resend">Send a new code</button> <button class="link" id="v-back">Use a different email</button></p>
+      <p class="small muted hidden" id="v-dev"></p>
+    </div>
+    <p class="error" id="auth-error" role="alert"></p>
+  </section>
+</div>
+
+<div id="view-tracker" class="hidden">
+  <div class="grid">
+    <div>
+      <section class="card">
+        <h2 class="t">Add an application</h2>
+        <div class="row"><input id="f-company" placeholder="Company"><input id="f-role" placeholder="Role"><input id="f-date" type="date" aria-label="Date applied"><select id="f-status" aria-label="Status"></select></div>
+        <div class="row"><input id="f-link" placeholder="Job link (optional)"><input id="f-notes" placeholder="Notes (optional)"></div>
+        <button class="primary" id="add">Add application</button>
+        <p class="error" id="form-error"></p>
+      </section>
+      <section class="card">
+        <h2 class="t">Your applications</h2>
+        <div class="row"><input id="q" placeholder="Search company or role"><select id="filter" aria-label="Filter by status"><option value="">All statuses</option></select></div>
+        <div class="scroll-x"><table><thead><tr><th>Company and role</th><th>Applied</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+        <p class="muted" id="empty">No applications yet. Find a job and press Track this application, or add one above.</p>
+        <div class="pager"><button id="prev">Previous</button><span id="page-info"></span><button id="next">Next</button></div>
+      </section>
+    </div>
+    <div>
+      <section class="card">
+        <h2 class="t">Overview</h2>
+        <div class="numbers"><div><b id="n-total">0</b><span>Total</span></div><div><b id="n-int">0</b><span>Interviews</span></div><div><b id="n-off">0</b><span>Offers</span></div><div><b id="n-rate">0%</b><span>Heard back</span></div></div>
+        <canvas id="c-status" aria-label="Applications by status"></canvas>
+      </section>
+      <section class="card"><h2 class="t">Applications per week</h2><canvas id="c-week" aria-label="Applications per week"></canvas></section>
+      <section class="card"><h2 class="t" id="follow-title">Time to follow up</h2><ul class="follow" id="follow"></ul></section>
+    </div>
+  </div>
+</div>
+
+</main>
+<div id="apply-prompt" class="hidden" role="dialog" aria-labelledby="apply-q">
+  <p id="apply-q">Did you apply?</p>
+  <div class="btns"><button class="primary" id="apq-yes">Yes, track it</button><button class="outline" id="apq-later">Not yet</button><button class="link" id="apq-no">No, dismiss</button></div>
+  <p class="error" id="apq-error" role="alert"></p>
+</div>
+<script src="/static/vendor/chart.umd.js"></script>
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

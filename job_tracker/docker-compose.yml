@@ -1,0 +1,37 @@
+# One command, a production-like stack: web app + PostgreSQL (persistent) + Redis (shared cache and rate limits).
+#   cp .env.example .env   (set SECRET_KEY and JWT_SECRET_KEY)
+#   docker compose up --build        then open http://localhost:8000
+services:
+  web:
+    build: .
+    ports: ["8000:8000"]
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql://jobtracker:${POSTGRES_PASSWORD:-jobtracker}@db:5432/jobtracker
+      REDIS_URL: redis://redis:6379/0
+      COOKIE_SECURE: "false"   # plain http on localhost; set true behind HTTPS
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    restart: unless-stopped
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: jobtracker
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jobtracker}
+      POSTGRES_DB: jobtracker
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobtracker"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+volumes:
+  pgdata:

@@ -1,0 +1,61 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -v --ignore=tests/e2e
+
+  postgres:
+    # The same migrations and tests, against PostgreSQL and Redis instead of SQLite and memory.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: jt, POSTGRES_PASSWORD: jt, POSTGRES_DB: jt}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U jt" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      FLASK_APP: run
+      DATABASE_URL: postgresql://jt:jt@localhost:5432/jt
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - name: Migrate a real PostgreSQL database and seed it
+        run: flask db upgrade && flask seed
+      - name: Migrations also run backwards cleanly
+        run: flask db downgrade base && flask db upgrade
+      - run: pytest -v --ignore=tests/e2e
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: playwright install --with-deps chromium
+      - run: pytest -v tests/e2e -m e2e
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stack boots, migrates and answers
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          for i in $(seq 1 30); do curl -fs localhost:8000/ready && break || sleep 2; done
+          curl -fs localhost:8000/api/jobs | grep -q '"items"'
+          docker compose down -v

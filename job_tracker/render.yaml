@@ -1,0 +1,50 @@
+# Render Blueprint: New > Blueprint > pick this repo. Creates the web app, PostgreSQL and Redis (Key Value).
+#
+# Before the first deploy read README > "Deploy". Two things about Render's FREE plans matter here:
+#   * Free web services cannot send email over SMTP, so this app sends mail through Resend's HTTPS API
+#     (set RESEND_API_KEY and EMAIL_FROM below). Without them the app refuses to start in production.
+#   * A free PostgreSQL database expires after 30 days. For anything you want to keep, change the database
+#     plan to a paid one (for example basic-256mb) or point DATABASE_URL at an external free Postgres.
+services:
+  - type: web
+    name: job-tracker
+    runtime: docker
+    plan: free
+    healthCheckPath: /ready
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: PROXY_HOPS
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase: {name: job-tracker-db, property: connectionString}
+      - key: REDIS_URL
+        fromService: {type: keyvalue, name: job-tracker-cache, property: connectionString}
+      # Required: email for sign-up codes (Resend: resend.com, verify a sending domain, create an API key).
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM          # e.g. JobTracker <no-reply@yourdomain.com>
+        sync: false
+      # Optional: where direct applications are emailed, live job sources, sample data.
+      - key: APPLICATIONS_INBOX
+        sync: false
+      - key: ADZUNA_APP_ID
+        sync: false
+      - key: ADZUNA_APP_KEY
+        sync: false
+      - key: GREENHOUSE_BOARDS
+        sync: false
+  - type: keyvalue
+    name: job-tracker-cache
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+databases:
+  - name: job-tracker-db
+    plan: free
